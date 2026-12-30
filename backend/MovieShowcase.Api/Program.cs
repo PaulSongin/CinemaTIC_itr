@@ -1,10 +1,15 @@
 using MovieShowcase.Api.Services;
+using MovieShowcase.Api.Services.Generators;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddSingleton<ILocaleProvider, JsonLocaleProvider>();
 builder.Services.AddSingleton<ISeedService, SeedService>();
+builder.Services.AddSingleton<IFakerFactory, BogusFakerFactory>();
+builder.Services.AddSingleton<ITitleGenerator, TitleGenerator>();
+builder.Services.AddSingleton<IReviewGenerator, ReviewGenerator>();
+builder.Services.AddSingleton<ITrailerManifestGenerator, TrailerManifestGenerator>();
 builder.Services.AddSingleton<IMovieGeneratorService, MovieGeneratorService>();
 
 builder.Services.AddCors(options =>
