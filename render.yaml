@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: cinematic-showcase
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/locales
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
