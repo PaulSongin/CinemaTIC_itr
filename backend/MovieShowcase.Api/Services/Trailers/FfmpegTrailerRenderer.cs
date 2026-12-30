@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using CliWrap;
 using MovieShowcase.Api.Models;
 
@@ -11,18 +13,30 @@ public interface ITrailerRenderer
 
 public sealed class FfmpegTrailerRenderer : ITrailerRenderer
 {
+    private static readonly string[] FontCandidates =
+    [
+        @"C:\Windows\Fonts\arial.ttf",
+        @"C:\Windows\Fonts\segoeui.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+    ];
+
     private readonly IFfmpegProbe _ffmpegProbe;
     private readonly ITrailerAssetCatalog _assetCatalog;
     private readonly ITrailerCache _cache;
+    private readonly ILogger<FfmpegTrailerRenderer> _logger;
 
     public FfmpegTrailerRenderer(
         IFfmpegProbe ffmpegProbe,
         ITrailerAssetCatalog assetCatalog,
-        ITrailerCache cache)
+        ITrailerCache cache,
+        ILogger<FfmpegTrailerRenderer> logger)
     {
         _ffmpegProbe = ffmpegProbe;
         _assetCatalog = assetCatalog;
         _cache = cache;
+        _logger = logger;
     }
 
     public async Task<string?> RenderVideoAsync(TrailerManifest manifest, CancellationToken cancellationToken = default)
@@ -53,11 +67,12 @@ public sealed class FfmpegTrailerRenderer : ITrailerRenderer
         var perClipDuration = Math.Max(2.0, manifest.DurationSeconds / (double)clipPaths.Count);
         var escapedTitle = EscapeDrawText(manifest.Title);
         var escapedTagline = EscapeDrawText(manifest.Tagline);
+        var fontOption = BuildFontOption();
 
         var args = new List<string> { "-y" };
         foreach (var clip in clipPaths)
         {
-            args.AddRange(["-stream_loop", "-1", "-t", perClipDuration.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), "-i", clip]);
+            args.AddRange(["-stream_loop", "-1", "-t", perClipDuration.ToString("0.00", CultureInfo.InvariantCulture), "-i", clip]);
         }
 
         if (audioPath is not null)
@@ -70,7 +85,9 @@ public sealed class FfmpegTrailerRenderer : ITrailerRenderer
             Enumerable.Range(0, clipPaths.Count).Select(i => $"[{i}:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,setsar=1[v{i}];"));
         var concatInputs = string.Join("", Enumerable.Range(0, clipPaths.Count).Select(i => $"[v{i}]"));
         var eqFilter = BuildColorGradeFilter(manifest.ColorGradePreset);
-        var drawText = $"drawtext=text='{escapedTitle}':fontcolor=white:fontsize=56:x=(w-text_w)/2:y=(h-text_h)/2-20:box=1:boxcolor=black@0.4:boxborderw=14,drawtext=text='{escapedTagline}':fontcolor=white@0.9:fontsize=24:x=(w-text_w)/2:y=(h-text_h)/2+48";
+        var drawText =
+            $"drawtext={fontOption}text='{escapedTitle}':fontcolor=white:fontsize=56:x=(w-text_w)/2:y=(h-text_h)/2-20:box=1:boxcolor=black@0.45:boxborderw=14," +
+            $"drawtext={fontOption}text='{escapedTagline}':fontcolor=white@0.9:fontsize=24:x=(w-text_w)/2:y=(h-text_h)/2+48";
 
         var filterComplex = $"{filterInputs}{concatInputs}concat=n={clipPaths.Count}:v=1:a=0,{eqFilter},{drawText}[vout]";
         args.AddRange(["-filter_complex", filterComplex, "-map", "[vout]"]);
@@ -81,7 +98,7 @@ public sealed class FfmpegTrailerRenderer : ITrailerRenderer
         }
 
         args.AddRange([
-            "-t", manifest.DurationSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "-t", manifest.DurationSeconds.ToString(CultureInfo.InvariantCulture),
             "-c:v", "libx264",
             "-preset", "veryfast",
             "-pix_fmt", "yuv420p",
@@ -89,12 +106,20 @@ public sealed class FfmpegTrailerRenderer : ITrailerRenderer
             outputPath
         ]);
 
+        var stderr = new StringBuilder();
         var result = await Cli.Wrap("ffmpeg")
             .WithArguments(args)
+            .WithStandardErrorPipe(PipeTarget.ToStringBuilder(stderr))
             .WithValidation(CommandResultValidation.None)
             .ExecuteAsync(cancellationToken);
 
-        return result.ExitCode == 0 && File.Exists(outputPath) ? outputPath : null;
+        if (result.ExitCode != 0 || !File.Exists(outputPath))
+        {
+            _logger.LogWarning("FFmpeg video render failed (exit {ExitCode}): {Stderr}", result.ExitCode, stderr.ToString());
+            return null;
+        }
+
+        return outputPath;
     }
 
     public async Task<string?> RenderPosterAsync(TrailerManifest manifest, CancellationToken cancellationToken = default)
@@ -111,12 +136,29 @@ public sealed class FfmpegTrailerRenderer : ITrailerRenderer
             return null;
         }
 
+        var stderr = new StringBuilder();
         var result = await Cli.Wrap("ffmpeg")
             .WithArguments(["-y", "-ss", "00:00:01.000", "-i", videoPath, "-frames:v", "1", "-q:v", "3", posterPath])
+            .WithStandardErrorPipe(PipeTarget.ToStringBuilder(stderr))
             .WithValidation(CommandResultValidation.None)
             .ExecuteAsync(cancellationToken);
 
-        return result.ExitCode == 0 && File.Exists(posterPath) ? posterPath : null;
+        if (result.ExitCode != 0 || !File.Exists(posterPath))
+        {
+            _logger.LogWarning("FFmpeg poster render failed (exit {ExitCode}): {Stderr}", result.ExitCode, stderr.ToString());
+            return null;
+        }
+
+        return posterPath;
+    }
+
+    private static string BuildFontOption()
+    {
+        var font = FontCandidates.FirstOrDefault(File.Exists);
+        if (font is null) return string.Empty;
+
+        var escaped = font.Replace('\\', '/').Replace(":", "\\:");
+        return $"fontfile='{escaped}':";
     }
 
     private static string BuildColorGradeFilter(string preset) => preset switch
