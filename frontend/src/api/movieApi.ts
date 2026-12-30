@@ -58,6 +58,10 @@ export function getTrailerPosterUrl(region: string, seed: string, index: number)
   return `/api/trailers/poster?${query.toString()}`
 }
 
+export function getTrailerClipUrl(clipId: string): string {
+  return `/api/trailers/clip/${encodeURIComponent(clipId)}`
+}
+
 export function getTrailerVideoUrl(region: string, seed: string, index: number): string {
   const query = new URLSearchParams({ region, seed, index: String(index) })
   return `/api/trailers/video?${query.toString()}`

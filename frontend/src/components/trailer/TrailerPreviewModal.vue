@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { MovieItem } from '../../types/movie'
+import { getTrailerVideoUrl } from '../../api/movieApi'
 import TrailerManifestPlayer from './TrailerManifestPlayer.vue'
 
-defineProps<{
+const props = defineProps<{
   movie: MovieItem
   region: string
   seed: string
@@ -12,6 +14,8 @@ defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+const downloadUrl = computed(() => getTrailerVideoUrl(props.region, props.seed, props.movie.index))
 </script>
 
 <template>
@@ -21,13 +25,24 @@ const emit = defineEmits<{
         <div>
           <h3>{{ movie.title }}</h3>
           <span class="modal-sub">
-            {{ videoRenderingReady ? 'FFmpeg MP4 Render' : 'Interactive Manifest Player' }} ·
+            {{ videoRenderingReady ? 'Instant Clip Sequence' : 'Interactive Manifest Player' }} ·
             {{ movie.trailerManifest.durationSeconds }}s ·
             {{ movie.trailerManifest.colorGradePreset }} ·
             {{ movie.trailerManifest.transitionType }}
           </span>
         </div>
-        <button type="button" class="close-btn" @click="emit('close')">×</button>
+        <div class="header-actions">
+          <a
+            v-if="videoRenderingReady"
+            :href="downloadUrl"
+            target="_blank"
+            rel="noopener"
+            class="dl-link"
+          >
+            Download MP4
+          </a>
+          <button type="button" class="close-btn" @click="emit('close')">×</button>
+        </div>
       </div>
       <TrailerManifestPlayer
         :movie="movie"
@@ -77,6 +92,28 @@ const emit = defineEmits<{
 .modal-sub {
   font-size: 0.78rem;
   color: var(--text-dim);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dl-link {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+}
+
+.dl-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .close-btn {

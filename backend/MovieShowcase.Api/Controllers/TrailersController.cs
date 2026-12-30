@@ -71,6 +71,19 @@ public sealed class TrailersController : ControllerBase
         return Content(svg, "image/svg+xml; charset=utf-8");
     }
 
+    [HttpGet("clip/{clipId}")]
+    public IActionResult GetClip(string clipId)
+    {
+        var path = _assetCatalog.ResolveClipPath(clipId);
+        if (path is null || !System.IO.File.Exists(path))
+        {
+            return NotFound(new { error = $"Clip '{clipId}' not found." });
+        }
+
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return PhysicalFile(path, "video/mp4", enableRangeProcessing: true);
+    }
+
     [HttpGet("video")]
     public async Task<IActionResult> GetVideo(
         [FromQuery] string? region,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { MovieItem } from '../../types/movie'
-import { getTrailerVideoUrl } from '../../api/movieApi'
+import { getTrailerClipUrl } from '../../api/movieApi'
 
 const props = defineProps<{
   movie: MovieItem
@@ -13,8 +13,6 @@ const props = defineProps<{
 const elapsed = ref(0)
 const playing = ref(true)
 const muted = ref(true)
-const mp4Ready = ref(false)
-const mp4Failed = ref(false)
 
 let rafId: number | null = null
 let lastTimestamp = 0
@@ -38,6 +36,11 @@ const sceneIndex = computed(() => {
   return Math.min(count - 1, Math.floor(progress.value * count))
 })
 
+const activeClipId = computed(() => manifest.value.clipIds[sceneIndex.value] ?? manifest.value.clipIds[0])
+const activeClipUrl = computed(() =>
+  activeClipId.value ? getTrailerClipUrl(activeClipId.value) : null
+)
+
 const currentZoom = computed(() => {
   const start = manifest.value.zoomStart
   const end = manifest.value.zoomEnd
@@ -47,7 +50,7 @@ const currentZoom = computed(() => {
 const colorGradeFilter = computed(() => {
   switch (manifest.value.colorGradePreset) {
     case 'noir-cyan':
-      return 'contrast(1.18) saturate(0.6) brightness(0.94)'
+      return 'contrast(1.18) saturate(0.6) brightness(0.92)'
     case 'amber-teal':
       return 'contrast(1.1) saturate(1.18) hue-rotate(-6deg)'
     case 'crimson-dusk':
@@ -61,13 +64,9 @@ const colorGradeFilter = computed(() => {
   }
 })
 
-const videoUrl = computed(() => getTrailerVideoUrl(props.region, props.seed, props.movie.index))
-
-const stageBackground = computed(() => {
+const fallbackBg = computed(() => {
   const { primary, secondary, accent } = manifest.value.palette
-  const positions = ['25% 28%', '76% 32%', '52% 72%']
-  const pos = positions[sceneIndex.value % positions.length]
-  return `radial-gradient(circle at ${pos}, ${accent}66 0%, transparent 48%), linear-gradient(${120 + sceneIndex.value * 28}deg, ${primary} 0%, ${secondary} 60%, #05070c 100%)`
+  return `radial-gradient(circle at 65% 30%, ${accent}55 0%, transparent 50%), linear-gradient(135deg, ${primary} 0%, ${secondary} 60%, #05070c 100%)`
 })
 
 function startAmbientSound() {
@@ -121,8 +120,8 @@ function togglePlay() {
     if (elapsed.value >= duration.value) elapsed.value = 0
     lastTimestamp = performance.now()
     if (!muted.value) startAmbientSound()
-  } else {
-    if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1)
+  } else if (gainNode && audioCtx) {
+    gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1)
   }
 }
 
@@ -138,7 +137,7 @@ function tick(now: number) {
   const delta = (now - lastTimestamp) / 1000
   lastTimestamp = now
 
-  if (playing.value && !mp4Ready.value) {
+  if (playing.value) {
     elapsed.value += delta * manifest.value.speedFactor
     if (elapsed.value >= duration.value) {
       elapsed.value = duration.value
@@ -148,15 +147,6 @@ function tick(now: number) {
   }
 
   rafId = requestAnimationFrame(tick)
-}
-
-function onVideoReady() {
-  mp4Ready.value = true
-  stopAmbientSound()
-}
-
-function onVideoError() {
-  mp4Failed.value = true
 }
 
 onMounted(() => {
@@ -172,37 +162,32 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="player-shell">
-    <!-- Preload FFmpeg MP4 in background; swap in cleanly once ready so user never waits on a black screen -->
-    <video
-      v-if="videoRenderingReady && !mp4Failed"
-      class="real-video"
-      :class="{ visible: mp4Ready }"
-      :src="videoUrl"
-      preload="auto"
-      controls
-      autoplay
-      playsinline
-      @canplay="onVideoReady"
-      @error="onVideoError"
-    />
-
-    <div v-if="!mp4Ready" class="manifest-player">
-      <div
-        class="scene-layer"
+    <div class="manifest-player" :style="{ background: fallbackBg }">
+      <!-- Instant real video clip layer driven by the server's deterministic trailerManifest -->
+      <video
+        v-if="videoRenderingReady && activeClipUrl"
+        :key="activeClipUrl"
+        class="clip-video"
+        :src="activeClipUrl"
         :style="{
-          background: stageBackground,
           filter: colorGradeFilter,
           transform: `scale(${currentZoom.toFixed(3)})`,
         }"
+        autoplay
+        loop
+        muted
+        playsinline
       />
+
+      <div class="video-scrim" />
       <div class="letterbox top" />
       <div class="letterbox bottom" />
 
       <div class="hud-top">
         <span class="hud-chip">SCENE {{ sceneIndex + 1 }} / {{ manifest.clipIds.length }}</span>
-        <span class="hud-chip">{{ manifest.clipIds[sceneIndex] }}</span>
+        <span class="hud-chip">{{ activeClipId }}</span>
+        <span class="hud-chip">{{ manifest.colorGradePreset }}</span>
         <span class="hud-chip">{{ manifest.transitionType }}</span>
-        <span v-if="videoRenderingReady && !mp4Failed" class="hud-chip rendering">Rendering MP4…</span>
       </div>
 
       <div class="card-stage">
@@ -235,32 +220,9 @@ onBeforeUnmount(() => {
 .player-shell {
   aspect-ratio: 16 / 9;
   width: 100%;
-  background: #05070c;
+  background: #050507;
   position: relative;
   overflow: hidden;
-}
-
-.real-video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s ease;
-}
-
-.real-video.visible {
-  opacity: 1;
-  pointer-events: auto;
-  z-index: 10;
-}
-
-.hud-chip.rendering {
-  color: var(--accent);
-  border-color: var(--accent);
 }
 
 .manifest-player {
@@ -273,18 +235,29 @@ onBeforeUnmount(() => {
   justify-content: space-between;
 }
 
-.scene-layer {
+.clip-video {
   position: absolute;
   inset: -4%;
-  transition: background 0.6s ease;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
   will-change: transform;
+  pointer-events: none;
+}
+
+.video-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.62) 100%);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .letterbox {
   position: absolute;
   left: 0;
   right: 0;
-  height: 8%;
+  height: 7%;
   background: #000;
   z-index: 2;
   pointer-events: none;
@@ -307,9 +280,10 @@ onBeforeUnmount(() => {
 
 .hud-top {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 14px 18px;
-  margin-top: 4%;
+  margin-top: 3.5%;
 }
 
 .hud-chip {
@@ -319,9 +293,9 @@ onBeforeUnmount(() => {
   letter-spacing: 0.08em;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .card-stage {
@@ -338,19 +312,20 @@ onBeforeUnmount(() => {
   font-size: 0.8rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--star);
   margin-bottom: 6px;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
 }
 
 .card-text {
   margin: 0;
   color: #fff;
-  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.95);
 }
 
 .title-card.tagline .card-text {
   font-size: clamp(1.05rem, 2.2vw, 1.45rem);
-  font-weight: 400;
+  font-weight: 500;
   max-width: 680px;
 }
 
@@ -385,14 +360,14 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   padding: 12px 18px;
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.82));
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.88));
 }
 
 .ctrl-btn {
   padding: 5px 11px;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(15, 23, 42, 0.72);
+  background: rgba(15, 15, 19, 0.78);
   color: #f8fafc;
   font-size: 0.78rem;
   font-weight: 600;
@@ -407,7 +382,7 @@ onBeforeUnmount(() => {
   flex: 1;
   height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
   overflow: hidden;
 }
 
@@ -418,7 +393,7 @@ onBeforeUnmount(() => {
 
 .time-label {
   font-size: 0.76rem;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.85);
   font-variant-numeric: tabular-nums;
   min-width: 72px;
   text-align: right;
