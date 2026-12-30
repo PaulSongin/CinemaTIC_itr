@@ -93,22 +93,22 @@ public sealed class FfmpegTrailerRenderer : ITrailerRenderer
                 args.AddRange(["-stream_loop", "-1", "-i", audioPath]);
             }
 
-            // 854x480 + ultrafast + fastdecode keeps software encoding fast on low-CPU containers (e.g. Render Free).
+            // 640x360 @ 15fps + ultrafast keeps software encoding fast on Render Free (0.1 vCPU).
             var filterInputs = string.Join(
                 "",
-                Enumerable.Range(0, clipPaths.Count).Select(i => $"[{i}:v]scale=854:480:force_original_aspect_ratio=increase,crop=854:480,setsar=1[v{i}];"));
+                Enumerable.Range(0, clipPaths.Count).Select(i => $"[{i}:v]scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=15,setsar=1[v{i}];"));
             var concatInputs = string.Join("", Enumerable.Range(0, clipPaths.Count).Select(i => $"[v{i}]"));
             var eqFilter = BuildColorGradeFilter(manifest.ColorGradePreset);
             var drawText =
-                $"drawtext={fontOption}text='{escapedTitle}':fontcolor=white:fontsize=38:x=(w-text_w)/2:y=(h-text_h)/2-14:box=1:boxcolor=black@0.45:boxborderw=10," +
-                $"drawtext={fontOption}text='{escapedTagline}':fontcolor=white@0.9:fontsize=18:x=(w-text_w)/2:y=(h-text_h)/2+34";
+                $"drawtext={fontOption}text='{escapedTitle}':fontcolor=white:fontsize=30:x=(w-text_w)/2:y=(h-text_h)/2-12:box=1:boxcolor=black@0.45:boxborderw=8," +
+                $"drawtext={fontOption}text='{escapedTagline}':fontcolor=white@0.9:fontsize=15:x=(w-text_w)/2:y=(h-text_h)/2+26";
 
             var filterComplex = $"{filterInputs}{concatInputs}concat=n={clipPaths.Count}:v=1:a=0,{eqFilter},{drawText}[vout]";
             args.AddRange(["-filter_complex", filterComplex, "-map", "[vout]"]);
 
             if (audioPath is not null)
             {
-                args.AddRange(["-map", $"{clipPaths.Count}:a:0", "-shortest", "-c:a", "aac", "-b:a", "96k"]);
+                args.AddRange(["-map", $"{clipPaths.Count}:a:0", "-shortest", "-c:a", "aac", "-b:a", "64k"]);
             }
 
             args.AddRange([
@@ -116,7 +116,7 @@ public sealed class FfmpegTrailerRenderer : ITrailerRenderer
                 "-c:v", "libx264",
                 "-preset", "ultrafast",
                 "-tune", "fastdecode",
-                "-crf", "28",
+                "-crf", "30",
                 "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart",
                 tempPath

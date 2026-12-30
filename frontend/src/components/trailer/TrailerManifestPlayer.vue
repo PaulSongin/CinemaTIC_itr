@@ -13,6 +13,8 @@ const props = defineProps<{
 const elapsed = ref(0)
 const playing = ref(true)
 const muted = ref(true)
+const mp4Ready = ref(false)
+const mp4Failed = ref(false)
 
 let rafId: number | null = null
 let lastTimestamp = 0
@@ -136,7 +138,7 @@ function tick(now: number) {
   const delta = (now - lastTimestamp) / 1000
   lastTimestamp = now
 
-  if (playing.value && !props.videoRenderingReady) {
+  if (playing.value && !mp4Ready.value) {
     elapsed.value += delta * manifest.value.speedFactor
     if (elapsed.value >= duration.value) {
       elapsed.value = duration.value
@@ -146,6 +148,15 @@ function tick(now: number) {
   }
 
   rafId = requestAnimationFrame(tick)
+}
+
+function onVideoReady() {
+  mp4Ready.value = true
+  stopAmbientSound()
+}
+
+function onVideoError() {
+  mp4Failed.value = true
 }
 
 onMounted(() => {
@@ -161,16 +172,21 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="player-shell">
+    <!-- Preload FFmpeg MP4 in background; swap in cleanly once ready so user never waits on a black screen -->
     <video
-      v-if="videoRenderingReady"
+      v-if="videoRenderingReady && !mp4Failed"
       class="real-video"
+      :class="{ visible: mp4Ready }"
       :src="videoUrl"
+      preload="auto"
       controls
       autoplay
       playsinline
+      @canplay="onVideoReady"
+      @error="onVideoError"
     />
 
-    <div v-else class="manifest-player">
+    <div v-if="!mp4Ready" class="manifest-player">
       <div
         class="scene-layer"
         :style="{
@@ -186,6 +202,7 @@ onBeforeUnmount(() => {
         <span class="hud-chip">SCENE {{ sceneIndex + 1 }} / {{ manifest.clipIds.length }}</span>
         <span class="hud-chip">{{ manifest.clipIds[sceneIndex] }}</span>
         <span class="hud-chip">{{ manifest.transitionType }}</span>
+        <span v-if="videoRenderingReady && !mp4Failed" class="hud-chip rendering">Rendering MP4…</span>
       </div>
 
       <div class="card-stage">
@@ -224,10 +241,26 @@ onBeforeUnmount(() => {
 }
 
 .real-video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
   object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.real-video.visible {
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 10;
+}
+
+.hud-chip.rendering {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .manifest-player {
