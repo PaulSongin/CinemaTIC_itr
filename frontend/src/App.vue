@@ -4,6 +4,7 @@ import { watchDebounced } from '@vueuse/core'
 import type { MovieItem } from './types/movie'
 import { useShowcaseFilters } from './composables/useShowcaseFilters'
 import { useMoviesLoader } from './composables/useMoviesLoader'
+import { useTrailerStatus } from './composables/useTrailerStatus'
 import ToolbarControls from './components/ToolbarControls.vue'
 import MovieTableView from './components/MovieTableView.vue'
 import MovieGalleryView from './components/MovieGalleryView.vue'
@@ -37,10 +38,10 @@ const {
   pageSize: PAGE_SIZE,
 })
 
+const { trailerStatus, ensureLoaded: ensureTrailerStatus } = useTrailerStatus()
 const previewMovie = ref<MovieItem | null>(null)
 
 watch(region, () => reloadFromStart())
-
 watchDebounced([seed, likes, reviews], () => reloadFromStart(), { debounce: 300 })
 
 watch(viewMode, (mode) => {
@@ -55,7 +56,7 @@ watch(viewMode, (mode) => {
 onMounted(async () => {
   loading.value = true
   try {
-    await initLocales()
+    await Promise.all([initLocales(), ensureTrailerStatus()])
   } catch (err) {
     error.value = (err as Error).message
     loading.value = false
@@ -107,6 +108,9 @@ onMounted(async () => {
     <TrailerPreviewModal
       v-if="previewMovie"
       :movie="previewMovie"
+      :region="region"
+      :seed="seed"
+      :video-rendering-ready="trailerStatus?.videoRenderingReady ?? false"
       @close="previewMovie = null"
     />
   </div>

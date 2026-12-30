@@ -1,4 +1,4 @@
-import type { LocaleInfo, MoviesPageResponse } from '../types/movie'
+import type { LocaleInfo, MoviesPageResponse, TrailerStatusResponse } from '../types/movie'
 
 export interface MoviesQueryParams {
   region: string
@@ -45,11 +45,28 @@ export async function fetchMovies(
   return response.json() as Promise<MoviesPageResponse>
 }
 
+export async function fetchTrailerStatus(signal?: AbortSignal): Promise<TrailerStatusResponse> {
+  const response = await fetch('/api/trailers/status', { signal })
+  if (!response.ok) {
+    throw new Error(`Failed to load trailer status (${response.status})`)
+  }
+  return response.json() as Promise<TrailerStatusResponse>
+}
+
+export function getTrailerPosterUrl(region: string, seed: string, index: number): string {
+  const query = new URLSearchParams({ region, seed, index: String(index) })
+  return `/api/trailers/poster?${query.toString()}`
+}
+
+export function getTrailerVideoUrl(region: string, seed: string, index: number): string {
+  const query = new URLSearchParams({ region, seed, index: String(index) })
+  return `/api/trailers/video?${query.toString()}`
+}
+
 export function generateRandomSeed64(): string {
   const buffer = new Uint32Array(2)
   crypto.getRandomValues(buffer)
   const high = BigInt(buffer[0])
   const low = BigInt(buffer[1])
-  // Full 64-bit unsigned integer (> 48 bits guaranteed in entropy)
   return ((high << 32n) | low).toString(10)
 }

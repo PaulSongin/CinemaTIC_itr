@@ -1,0 +1,113 @@
+using Microsoft.AspNetCore.Mvc;
+using MovieShowcase.Api.Models;
+using MovieShowcase.Api.Services;
+using MovieShowcase.Api.Services.Trailers;
+
+namespace MovieShowcase.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public sealed class TrailersController : ControllerBase
+{
+    private readonly IMovieGeneratorService _movieGenerator;
+    private readonly ILocaleProvider _localeProvider;
+    private readonly IFfmpegProbe _ffmpegProbe;
+    private readonly ITrailerAssetCatalog _assetCatalog;
+    private readonly ITrailerRenderer _trailerRenderer;
+    private readonly ISvgPosterGenerator _svgPosterGenerator;
+
+    public TrailersController(
+        IMovieGeneratorService movieGenerator,
+        ILocaleProvider localeProvider,
+        IFfmpegProbe ffmpegProbe,
+        ITrailerAssetCatalog assetCatalog,
+        ITrailerRenderer trailerRenderer,
+        ISvgPosterGenerator svgPosterGenerator)
+    {
+        _movieGenerator = movieGenerator;
+        _localeProvider = localeProvider;
+        _ffmpegProbe = ffmpegProbe;
+        _assetCatalog = assetCatalog;
+        _trailerRenderer = trailerRenderer;
+        _svgPosterGenerator = svgPosterGenerator;
+    }
+
+    [HttpGet("status")]
+    public async Task<ActionResult<TrailerStatusResponse>> GetStatus(CancellationToken cancellationToken)
+    {
+        var ffmpegAvailable = await _ffmpegProbe.IsAvailableAsync(cancellationToken);
+        var clips = _assetCatalog.GetClipIds();
+        var audio = _assetCatalog.GetAudioTrackIds();
+
+        return Ok(new TrailerStatusResponse(
+            FfmpegAvailable: ffmpegAvailable,
+            ClipAssetsCount: clips.Count,
+            AudioAssetsCount: audio.Count,
+            VideoRenderingReady: ffmpegAvailable && clips.Count > 0,
+            ClipIds: clips,
+            AudioTrackIds: audio));
+    }
+
+    [HttpGet("poster")]
+    public async Task<IActionResult> GetPoster(
+        [FromQuery] string? region,
+        [FromQuery] string? seed,
+        [FromQuery] int index = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var resolved = ResolveItem(region, seed, index);
+        if (resolved is null)
+        {
+            return BadRequest(new { error = $"Unsupported region '{region}'." });
+        }
+
+        var jpgPath = await _trailerRenderer.RenderPosterAsync(resolved.TrailerManifest, cancellationToken);
+        if (jpgPath is not null && System.IO.File.Exists(jpgPath))
+        {
+            return PhysicalFile(jpgPath, "image/jpeg");
+        }
+
+        var svg = _svgPosterGenerator.GenerateSvg(resolved.TrailerManifest, resolved.Genre, resolved.Year);
+        return Content(svg, "image/svg+xml; charset=utf-8");
+    }
+
+    [HttpGet("video")]
+    public async Task<IActionResult> GetVideo(
+        [FromQuery] string? region,
+        [FromQuery] string? seed,
+        [FromQuery] int index = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var resolved = ResolveItem(region, seed, index);
+        if (resolved is null)
+        {
+            return BadRequest(new { error = $"Unsupported region '{region}'." });
+        }
+
+        var mp4Path = await _trailerRenderer.RenderVideoAsync(resolved.TrailerManifest, cancellationToken);
+        if (mp4Path is not null && System.IO.File.Exists(mp4Path))
+        {
+            return PhysicalFile(mp4Path, "video/mp4", enableRangeProcessing: true);
+        }
+
+        return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+        {
+            error = "Server-side MP4 rendering requires FFmpeg in PATH and at least one video clip in Assets/Clips.",
+            ffmpegAvailable = await _ffmpegProbe.IsAvailableAsync(cancellationToken),
+            clipAssetsCount = _assetCatalog.GetClipIds().Count
+        });
+    }
+
+    private MovieItem? ResolveItem(string? region, string? seed, int index)
+    {
+        var locales = _localeProvider.GetAvailableLocales();
+        var resolvedRegion = string.IsNullOrWhiteSpace(region) ? locales[0].Code : region.Trim();
+        if (!_localeProvider.Exists(resolvedRegion))
+        {
+            return null;
+        }
+
+        var resolvedSeed = string.IsNullOrEmpty(seed) ? "42" : seed;
+        return _movieGenerator.GenerateItem(resolvedRegion, resolvedSeed, likesAvg: 0, reviewsAvg: 0, index: Math.Max(1, index));
+    }
+}

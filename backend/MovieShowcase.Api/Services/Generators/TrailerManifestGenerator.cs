@@ -1,4 +1,5 @@
 using MovieShowcase.Api.Models;
+using MovieShowcase.Api.Services.Trailers;
 
 namespace MovieShowcase.Api.Services.Generators;
 
@@ -15,6 +16,9 @@ public interface ITrailerManifestGenerator
 
 public sealed class TrailerManifestGenerator : ITrailerManifestGenerator
 {
+    private static readonly string[] DefaultClipIds = ["clip-01", "clip-02", "clip-03", "clip-04", "clip-05", "clip-06"];
+    private static readonly string[] DefaultAudioIds = ["audio-01", "audio-02", "audio-03", "audio-04"];
+
     private static readonly string[] ColorGradePresets =
     [
         "noir-cyan",
@@ -44,6 +48,13 @@ public sealed class TrailerManifestGenerator : ITrailerManifestGenerator
         new("#111827", "#1e3a5f", "#818cf8")
     ];
 
+    private readonly ITrailerAssetCatalog? _assetCatalog;
+
+    public TrailerManifestGenerator(ITrailerAssetCatalog? assetCatalog = null)
+    {
+        _assetCatalog = assetCatalog;
+    }
+
     public TrailerManifest Generate(
         LocaleDictionary locale,
         ulong coreSeed64,
@@ -68,17 +79,31 @@ public sealed class TrailerManifestGenerator : ITrailerManifestGenerator
         var transition = rng.Pick(TransitionTypes);
         var palette = rng.Pick(Palettes);
 
+        var availableClips = _assetCatalog?.GetClipIds();
+        var clipPool = availableClips is { Count: > 0 } ? availableClips : DefaultClipIds;
+
         var clipCount = rng.NextInt(2, 4);
         var clipIds = new List<string>(clipCount);
         for (var c = 0; c < clipCount; c++)
         {
-            clipIds.Add($"clip-{rng.NextInt(1, 7):D2}");
+            clipIds.Add(rng.Pick(clipPool));
         }
 
-        var audioTrackId = $"audio-{rng.NextInt(1, 5):D2}";
+        var availableAudio = _assetCatalog?.GetAudioTrackIds();
+        var audioPool = availableAudio is { Count: > 0 } ? availableAudio : DefaultAudioIds;
+        var audioTrackId = rng.Pick(audioPool);
+
+        var t1 = Math.Round(durationSeconds * 0.34, 2);
+        var t2 = Math.Round(durationSeconds * 0.62, 2);
+        var titleCards = new List<TrailerTitleCard>
+        {
+            new("tagline", tagline, 0.2, t1),
+            new("actor", featuredActor, t1, t2),
+            new("title", title, t2, durationSeconds)
+        };
 
         return new TrailerManifest(
-            ManifestVersion: "1.0",
+            ManifestVersion: "1.1",
             SeedKey: $"{coreSeed64:x16}",
             DurationSeconds: durationSeconds,
             Tagline: tagline,
@@ -91,6 +116,7 @@ public sealed class TrailerManifestGenerator : ITrailerManifestGenerator
             TransitionType: transition,
             AudioTrackId: audioTrackId,
             ClipIds: clipIds,
+            TitleCards: titleCards,
             Palette: palette);
     }
 }

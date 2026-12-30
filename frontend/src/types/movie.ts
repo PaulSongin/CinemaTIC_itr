@@ -18,6 +18,13 @@ export interface TrailerPalette {
   accent: string
 }
 
+export interface TrailerTitleCard {
+  role: string
+  text: string
+  startSeconds: number
+  endSeconds: number
+}
+
 export interface TrailerManifest {
   manifestVersion: string
   seedKey: string
@@ -32,7 +39,17 @@ export interface TrailerManifest {
   transitionType: string
   audioTrackId: string
   clipIds: string[]
+  titleCards: TrailerTitleCard[]
   palette: TrailerPalette
+}
+
+export interface TrailerStatusResponse {
+  ffmpegAvailable: boolean
+  clipAssetsCount: number
+  audioAssetsCount: number
+  videoRenderingReady: boolean
+  clipIds: string[]
+  audioTrackIds: string[]
 }
 
 export interface MovieItem {

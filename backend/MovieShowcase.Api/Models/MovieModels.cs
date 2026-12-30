@@ -7,27 +7,6 @@ public sealed record MovieReview(
     string Text,
     string PublishedDate);
 
-public sealed record TrailerPalette(
-    string Primary,
-    string Secondary,
-    string Accent);
-
-public sealed record TrailerManifest(
-    string ManifestVersion,
-    string SeedKey,
-    int DurationSeconds,
-    string Tagline,
-    string FeaturedActor,
-    string Title,
-    string ColorGradePreset,
-    double ZoomStart,
-    double ZoomEnd,
-    double SpeedFactor,
-    string TransitionType,
-    string AudioTrackId,
-    IReadOnlyList<string> ClipIds,
-    TrailerPalette Palette);
-
 public sealed record MovieItem(
     int Index,
     string Id,
