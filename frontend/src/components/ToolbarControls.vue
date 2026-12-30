@@ -72,8 +72,8 @@ const emit = defineEmits<{
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(11, 14, 20, 0.88);
-  backdrop-filter: blur(14px);
+  background: rgba(7, 7, 9, 0.92);
+  backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border);
 }
 
@@ -102,7 +102,7 @@ const emit = defineEmits<{
   height: 10px;
   border-radius: 999px;
   background: var(--accent);
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+  box-shadow: 0 0 14px rgba(229, 9, 20, 0.9);
 }
 
 .brand-dot.spinning {
@@ -121,9 +121,10 @@ const emit = defineEmits<{
 }
 
 .brand-name {
-  font-weight: 700;
-  font-size: 1rem;
-  letter-spacing: 0.03em;
-  color: var(--text);
+  font-weight: 900;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffffff;
 }
 </style>

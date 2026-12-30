@@ -56,6 +56,7 @@ const emit = defineEmits<{
 
 .toggle-btn.active {
   background: var(--accent);
-  color: #06131f;
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(229, 9, 20, 0.45);
 }
 </style>

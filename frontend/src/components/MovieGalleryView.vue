@@ -85,7 +85,7 @@ useIntersectionObserver(
 
 .detail-box {
   position: relative;
-  background: #0f141f;
+  background: #0a0a0d;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   padding: 20px;

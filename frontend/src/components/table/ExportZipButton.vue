@@ -43,7 +43,7 @@ const emit = defineEmits<{
 
 .export-btn:hover:not(:disabled) {
   background: var(--accent);
-  color: #06131f;
+  color: #ffffff;
 }
 
 .export-btn:disabled {

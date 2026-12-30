@@ -131,9 +131,10 @@ const bgStyle = computed(() => {
 
 .poster:hover .play-btn {
   transform: scale(1.08);
-  background: var(--poster-accent);
-  color: #06131f;
+  background: var(--accent);
+  color: #ffffff;
   border-color: transparent;
+  box-shadow: 0 0 24px rgba(229, 9, 20, 0.75);
 }
 
 .poster-bottom {

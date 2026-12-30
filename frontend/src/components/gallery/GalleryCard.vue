@@ -60,9 +60,10 @@ const emit = defineEmits<{
 }
 
 .gallery-card:hover {
-  border-color: var(--border-strong);
+  border-color: rgba(229, 9, 20, 0.45);
   background: var(--bg-hover);
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
 }
 
 .gallery-card.selected {
@@ -122,8 +123,8 @@ const emit = defineEmits<{
   border-radius: 999px;
   font-size: 0.68rem;
   font-weight: 700;
-  color: #d8b4fe;
-  background: rgba(168, 85, 247, 0.16);
+  color: #ffc933;
+  background: rgba(255, 184, 0, 0.14);
 }
 
 .card-stats {

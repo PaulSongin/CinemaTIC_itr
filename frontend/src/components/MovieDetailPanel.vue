@@ -122,7 +122,7 @@ const emit = defineEmits<{
 }
 
 .series-chip {
-  color: #d8b4fe;
+  color: #ffc933;
   font-weight: 600;
 }
 
@@ -150,7 +150,7 @@ const emit = defineEmits<{
 
 .synopsis {
   margin: 0;
-  color: #cfd9ea;
+  color: #d4d4dc;
   font-size: 0.92rem;
 }
 </style>

@@ -49,7 +49,7 @@ const emit = defineEmits<{
 <style scoped>
 .movie-row {
   cursor: pointer;
-  border-bottom: 1px solid rgba(37, 48, 71, 0.65);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   transition: background 0.14s ease;
 }
 
@@ -58,7 +58,7 @@ const emit = defineEmits<{
 }
 
 .movie-row.expanded {
-  background: rgba(56, 189, 248, 0.08);
+  background: rgba(229, 9, 20, 0.1);
 }
 
 .movie-row td {
@@ -96,9 +96,9 @@ const emit = defineEmits<{
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(168, 85, 247, 0.16);
-  border: 1px solid rgba(168, 85, 247, 0.42);
-  color: #d8b4fe;
+  background: rgba(255, 184, 0, 0.14);
+  border: 1px solid rgba(255, 184, 0, 0.42);
+  color: #ffc933;
   flex-shrink: 0;
 }
 
@@ -138,7 +138,7 @@ const emit = defineEmits<{
 
 .detail-row td {
   padding: 0;
-  background: #0f141f;
+  background: #0a0a0d;
   border-bottom: 1px solid var(--border-strong);
 }
 
