@@ -121,10 +121,11 @@ const emit = defineEmits<{
 }
 
 .brand-name {
-  font-weight: 900;
-  font-size: 1.1rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: 'Bebas Neue', 'Inter', sans-serif;
+  font-weight: 400;
+  font-size: 1.55rem;
+  line-height: 1;
+  letter-spacing: 0.1em;
   color: #ffffff;
 }
 </style>
