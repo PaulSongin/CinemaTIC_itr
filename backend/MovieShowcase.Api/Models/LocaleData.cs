@@ -20,6 +20,10 @@ public sealed class LocaleDictionary
     public List<string> ReviewTemplates { get; init; } = [];
     public List<string> TrailerTaglines { get; init; } = [];
     public List<string> RatingLabels { get; init; } = [];
+    public string MovieLabel { get; init; } = "Movie";
+    public string SeriesLabel { get; init; } = "Series";
+    public string SeasonSingular { get; init; } = "Season";
+    public string SeasonPlural { get; init; } = "Seasons";
 }
 
 public sealed record LocaleInfo(string Code, string DisplayName, string NativeName);

@@ -78,6 +78,15 @@ public sealed class MovieGeneratorService : IMovieGeneratorService
         var synopsis = _titleGenerator.GenerateSynopsis(locale, coreRng, genre, director);
         var trailerManifest = _trailerManifestGenerator.Generate(locale, coreSeed64, coreRng, title, genre, actors[0]);
 
+        // Determine movie vs series deterministically inside the core domain.
+        var isSeries = coreRng.NextDouble() < 0.3;
+        var mediaType = isSeries ? "series" : "movie";
+        var mediaTypeLabel = isSeries ? locale.SeriesLabel : locale.MovieLabel;
+        int? seasonsCount = isSeries ? coreRng.NextInt(1, 9) : null;
+        string? seasonsLabel = seasonsCount.HasValue
+            ? $"{seasonsCount.Value} {(seasonsCount.Value == 1 ? locale.SeasonSingular : locale.SeasonPlural)}"
+            : null;
+
         // Domain 2: LIKES — isolated from core and reviews.
         var likesRng = _seedService.CreateRng(seed, region, index, "likes");
         var likesCount = _seedService.SampleFractionalCount(likesAvg, likesRng);
@@ -102,6 +111,10 @@ public sealed class MovieGeneratorService : IMovieGeneratorService
             Index: index,
             Id: id,
             Title: title,
+            MediaType: mediaType,
+            MediaTypeLabel: mediaTypeLabel,
+            SeasonsCount: seasonsCount,
+            SeasonsLabel: seasonsLabel,
             Genre: genre,
             Year: year,
             AgeRating: ageRating,

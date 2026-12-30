@@ -210,5 +210,9 @@
     "FSK 12",
     "FSK 16",
     "FSK 18"
-  ]
+  ],
+  "movieLabel": "Film",
+  "seriesLabel": "Serie",
+  "seasonSingular": "Staffel",
+  "seasonPlural": "Staffeln"
 }

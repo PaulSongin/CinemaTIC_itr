@@ -56,6 +56,10 @@ export interface MovieItem {
   index: number
   id: string
   title: string
+  mediaType: 'movie' | 'series'
+  mediaTypeLabel: string
+  seasonsCount: number | null
+  seasonsLabel: string | null
   genre: string
   year: number
   ageRating: string

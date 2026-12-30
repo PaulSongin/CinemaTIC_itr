@@ -63,6 +63,18 @@ export function getTrailerVideoUrl(region: string, seed: string, index: number):
   return `/api/trailers/video?${query.toString()}`
 }
 
+export function getExportZipUrl(params: MoviesQueryParams): string {
+  const query = new URLSearchParams({
+    region: params.region,
+    seed: params.seed,
+    likes: params.likes.toFixed(1),
+    reviews: params.reviews.toFixed(1),
+    page: String(params.page),
+    pageSize: String(params.pageSize),
+  })
+  return `/api/movies/export-zip?${query.toString()}`
+}
+
 export function generateRandomSeed64(): string {
   const buffer = new Uint32Array(2)
   crypto.getRandomValues(buffer)

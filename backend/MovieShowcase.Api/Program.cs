@@ -1,4 +1,5 @@
 using MovieShowcase.Api.Services;
+using MovieShowcase.Api.Services.Export;
 using MovieShowcase.Api.Services.Generators;
 using MovieShowcase.Api.Services.Trailers;
 
@@ -16,6 +17,7 @@ builder.Services.AddSingleton<IFfmpegProbe, FfmpegProbe>();
 builder.Services.AddSingleton<ITrailerCache, TempFolderTrailerCache>();
 builder.Services.AddSingleton<ITrailerRenderer, FfmpegTrailerRenderer>();
 builder.Services.AddSingleton<ISvgPosterGenerator, SvgPosterGenerator>();
+builder.Services.AddSingleton<ITrailerZipExporter, TrailerZipExporter>();
 builder.Services.AddSingleton<IMovieGeneratorService, MovieGeneratorService>();
 
 builder.Services.AddCors(options =>

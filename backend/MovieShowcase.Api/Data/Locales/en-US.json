@@ -210,5 +210,9 @@
     "R",
     "TV-14",
     "TV-MA"
-  ]
+  ],
+  "movieLabel": "Movie",
+  "seriesLabel": "Series",
+  "seasonSingular": "Season",
+  "seasonPlural": "Seasons"
 }

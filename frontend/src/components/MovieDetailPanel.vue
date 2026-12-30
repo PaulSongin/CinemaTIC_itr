@@ -29,6 +29,12 @@ const emit = defineEmits<{
         <div>
           <h3 class="detail-title">{{ movie.title }}</h3>
           <div class="detail-subtitle">
+            <span>{{ movie.mediaTypeLabel }}</span>
+            <template v-if="movie.seasonsLabel">
+              <span class="dot">•</span>
+              <span class="series-chip">{{ movie.seasonsLabel }}</span>
+            </template>
+            <span class="dot">•</span>
             <span>{{ movie.genre }}</span>
             <span class="dot">•</span>
             <span>{{ movie.year }}</span>
@@ -113,6 +119,11 @@ const emit = defineEmits<{
   padding: 1px 6px;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
+}
+
+.series-chip {
+  color: #d8b4fe;
+  font-weight: 600;
 }
 
 .stats {

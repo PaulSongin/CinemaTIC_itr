@@ -31,6 +31,9 @@ const emit = defineEmits<{
       </div>
       <div class="card-meta">
         <span class="genre-pill">{{ movie.genre }}</span>
+        <span v-if="movie.mediaType === 'series'" class="series-pill">
+          {{ movie.seasonsLabel || movie.mediaTypeLabel }}
+        </span>
         <span>{{ movie.year }}</span>
         <span>{{ movie.runtimeMinutes }}m</span>
       </div>
@@ -112,6 +115,15 @@ const emit = defineEmits<{
   font-weight: 600;
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+.series-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #d8b4fe;
+  background: rgba(168, 85, 247, 0.16);
 }
 
 .card-stats {

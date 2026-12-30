@@ -2,6 +2,7 @@
 import type { MovieItem } from '../types/movie'
 import MovieTableRow from './table/MovieTableRow.vue'
 import PaginationBar from './table/PaginationBar.vue'
+import ExportZipButton from './table/ExportZipButton.vue'
 
 defineProps<{
   items: MovieItem[]
@@ -9,17 +10,30 @@ defineProps<{
   page: number
   pageSize: number
   loading: boolean
+  exporting: boolean
 }>()
 
 const emit = defineEmits<{
   'toggle-expand': [id: string]
   'update:page': [page: number]
   'preview-trailer': [movie: MovieItem]
+  'export-zip': []
 }>()
 </script>
 
 <template>
   <section class="table-section">
+    <div class="table-actions">
+      <span class="table-summary">
+        Page {{ page }} · Showing #{{ (page - 1) * pageSize + 1 }}–{{ page * pageSize }}
+      </span>
+      <ExportZipButton
+        :exporting="exporting"
+        :disabled="loading || items.length === 0"
+        @export="emit('export-zip')"
+      />
+    </div>
+
     <div class="table-card">
       <table class="movie-table">
         <thead>
@@ -60,7 +74,21 @@ const emit = defineEmits<{
 .table-section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+
+.table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.table-summary {
+  font-size: 0.84rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .table-card {

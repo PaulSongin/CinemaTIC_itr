@@ -23,6 +23,9 @@ const emit = defineEmits<{
     <td class="col-title">
       <span class="chevron" :class="{ open: expanded }">›</span>
       <span class="title-text">{{ movie.title }}</span>
+      <span v-if="movie.mediaType === 'series'" class="series-badge">
+        {{ movie.seasonsLabel || movie.mediaTypeLabel }}
+      </span>
     </td>
     <td><span class="genre-pill">{{ movie.genre }}</span></td>
     <td class="num-cell">{{ movie.year }}</td>
@@ -86,6 +89,17 @@ const emit = defineEmits<{
 .chevron.open {
   transform: rotate(90deg);
   color: var(--accent);
+}
+
+.series-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  color: #d8b4fe;
+  flex-shrink: 0;
 }
 
 .genre-pill {

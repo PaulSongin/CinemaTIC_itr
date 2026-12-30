@@ -5,6 +5,7 @@ import type { MovieItem } from './types/movie'
 import { useShowcaseFilters } from './composables/useShowcaseFilters'
 import { useMoviesLoader } from './composables/useMoviesLoader'
 import { useTrailerStatus } from './composables/useTrailerStatus'
+import { useZipExport } from './composables/useZipExport'
 import ToolbarControls from './components/ToolbarControls.vue'
 import MovieTableView from './components/MovieTableView.vue'
 import MovieGalleryView from './components/MovieGalleryView.vue'
@@ -39,7 +40,19 @@ const {
 })
 
 const { trailerStatus, ensureLoaded: ensureTrailerStatus } = useTrailerStatus()
+const { exporting, exportError, downloadPageZip } = useZipExport()
 const previewMovie = ref<MovieItem | null>(null)
+
+function handleExportZip() {
+  void downloadPageZip({
+    region: region.value,
+    seed: seed.value || '0',
+    likes: likes.value,
+    reviews: reviews.value,
+    page: tablePage.value,
+    pageSize: PAGE_SIZE,
+  })
+}
 
 watch(region, () => reloadFromStart())
 watchDebounced([seed, likes, reviews], () => reloadFromStart(), { debounce: 300 })
@@ -78,8 +91,8 @@ onMounted(async () => {
     />
 
     <main class="content">
-      <div v-if="error" class="error-banner">
-        {{ error }}
+      <div v-if="error || exportError" class="error-banner">
+        {{ error || exportError }}
       </div>
 
       <MovieTableView
@@ -89,9 +102,11 @@ onMounted(async () => {
         :page="tablePage"
         :page-size="PAGE_SIZE"
         :loading="loading"
+        :exporting="exporting"
         @toggle-expand="toggleExpand"
         @update:page="changeTablePage"
         @preview-trailer="previewMovie = $event"
+        @export-zip="handleExportZip"
       />
 
       <MovieGalleryView
