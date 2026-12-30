@@ -1,0 +1,1 @@
+{"root":["./src/main.ts","./src/api/movieapi.ts","./src/types/movie.ts","./src/app.vue","./src/components/moviedetailpanel.vue","./src/components/moviegalleryview.vue","./src/components/movietableview.vue","./src/components/toolbarcontrols.vue","./src/components/trailerposter.vue"],"version":"5.7.3"}
