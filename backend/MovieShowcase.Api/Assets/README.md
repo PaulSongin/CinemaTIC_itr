@@ -7,3 +7,8 @@ Drop short royalty-free stock clips and audio tracks here to enable real FFmpeg 
 
 The API discovers files in both directories automatically on startup.
 When FFmpeg or clip files are missing, `/api/trailers/poster` serves a deterministic SVG poster and the frontend plays the server-generated `trailerManifest` directly.
+
+## Bundled Open-License Sample Clips
+- `clip-01.mp4`, `clip-02.mp4`: excerpts from *Sintel* © Blender Foundation (CC BY 3.0)
+- `clip-03.mp4`, `clip-04.mp4`: excerpts from *Big Buck Bunny* © Blender Foundation (CC BY 3.0)
+- `clip-05.mp4`, `clip-06.mp4`: excerpts from *Jellyfish* demo footage (via `test-videos.co.uk`)
