@@ -16,7 +16,11 @@ public interface ITrailerManifestGenerator
 
 public sealed class TrailerManifestGenerator : ITrailerManifestGenerator
 {
-    private static readonly string[] DefaultClipIds = ["clip-01", "clip-02", "clip-03", "clip-04", "clip-05", "clip-06"];
+    private static readonly string[] DefaultClipIds =
+    [
+        "clip-01", "clip-02", "clip-03", "clip-04", "clip-05", "clip-06",
+        "clip-07", "clip-08", "clip-09", "clip-10", "clip-11", "clip-12"
+    ];
     private static readonly string[] DefaultAudioIds = ["audio-01", "audio-02", "audio-03", "audio-04"];
 
     private static readonly string[] ColorGradePresets =
@@ -84,9 +88,22 @@ public sealed class TrailerManifestGenerator : ITrailerManifestGenerator
 
         var clipCount = rng.NextInt(2, 4);
         var clipIds = new List<string>(clipCount);
-        for (var c = 0; c < clipCount; c++)
+        if (clipPool.Count >= clipCount)
         {
-            clipIds.Add(rng.Pick(clipPool));
+            var remaining = new List<string>(clipPool);
+            for (var c = 0; c < clipCount; c++)
+            {
+                var pickIndex = rng.NextInt(remaining.Count);
+                clipIds.Add(remaining[pickIndex]);
+                remaining.RemoveAt(pickIndex);
+            }
+        }
+        else
+        {
+            for (var c = 0; c < clipCount; c++)
+            {
+                clipIds.Add(rng.Pick(clipPool));
+            }
         }
 
         var availableAudio = _assetCatalog?.GetAudioTrackIds();

@@ -62,6 +62,14 @@ export function getTrailerClipUrl(clipId: string): string {
   return `/api/trailers/clip/${encodeURIComponent(clipId)}`
 }
 
+export function getTrailerClipThumbUrl(clipId: string): string {
+  return `/api/trailers/clip-thumb/${encodeURIComponent(clipId)}`
+}
+
+export function getTrailerAudioUrl(audioTrackId: string): string {
+  return `/api/trailers/audio/${encodeURIComponent(audioTrackId)}`
+}
+
 export function getTrailerVideoUrl(region: string, seed: string, index: number): string {
   const query = new URLSearchParams({ region, seed, index: String(index) })
   return `/api/trailers/video?${query.toString()}`

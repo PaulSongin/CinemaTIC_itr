@@ -79,7 +79,6 @@ public sealed class FfmpegTrailerRenderer : ITrailerRenderer
             var audioPath = _assetCatalog.ResolveAudioPath(manifest.AudioTrackId);
             var perClipDuration = Math.Max(2.0, manifest.DurationSeconds / (double)clipPaths.Count);
             var escapedTitle = EscapeDrawText(manifest.Title);
-            var escapedTagline = EscapeDrawText(manifest.Tagline);
             var fontOption = BuildFontOption();
 
             var args = new List<string> { "-y" };
@@ -93,15 +92,14 @@ public sealed class FfmpegTrailerRenderer : ITrailerRenderer
                 args.AddRange(["-stream_loop", "-1", "-i", audioPath]);
             }
 
-            // 640x360 @ 15fps + ultrafast keeps software encoding fast on Render Free (0.1 vCPU).
+            // 640x360 @ 20fps + ultrafast keeps software encoding fast on Render Free (0.1 vCPU).
             var filterInputs = string.Join(
                 "",
-                Enumerable.Range(0, clipPaths.Count).Select(i => $"[{i}:v]scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=15,setsar=1[v{i}];"));
+                Enumerable.Range(0, clipPaths.Count).Select(i => $"[{i}:v]scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=20,setsar=1[v{i}];"));
             var concatInputs = string.Join("", Enumerable.Range(0, clipPaths.Count).Select(i => $"[v{i}]"));
             var eqFilter = BuildColorGradeFilter(manifest.ColorGradePreset);
             var drawText =
-                $"drawtext={fontOption}text='{escapedTitle}':fontcolor=white:fontsize=30:x=(w-text_w)/2:y=(h-text_h)/2-12:box=1:boxcolor=black@0.45:boxborderw=8," +
-                $"drawtext={fontOption}text='{escapedTagline}':fontcolor=white@0.9:fontsize=15:x=(w-text_w)/2:y=(h-text_h)/2+26";
+                $"drawtext={fontOption}text='{escapedTitle}':fontcolor=white:fontsize=22:x=24:y=h-46:box=1:boxcolor=black@0.55:boxborderw=8";
 
             var filterComplex = $"{filterInputs}{concatInputs}concat=n={clipPaths.Count}:v=1:a=0,{eqFilter},{drawText}[vout]";
             args.AddRange(["-filter_complex", filterComplex, "-map", "[vout]"]);

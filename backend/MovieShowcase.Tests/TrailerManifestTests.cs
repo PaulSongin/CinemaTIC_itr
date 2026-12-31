@@ -50,4 +50,40 @@ public sealed class TrailerManifestTests
         Assert.Contains(System.Net.WebUtility.HtmlEncode(movie.Title), svg);
         Assert.Contains(System.Net.WebUtility.HtmlEncode(movie.TrailerManifest.FeaturedActor), svg);
     }
+
+    [Fact]
+    public void TrailerManifest_SelectsDistinctClips()
+    {
+        var locales = new JsonLocaleProvider(ResolveLocalesDir());
+        var generator = new MovieGeneratorService(locales, new SeedService());
+
+        for (var i = 1; i <= 50; i++)
+        {
+            var movie = generator.GenerateItem("en-US", $"distinct-seed-{i}", likesAvg: 0, reviewsAvg: 0, index: i);
+            var clipIds = movie.TrailerManifest.ClipIds;
+            Assert.Equal(clipIds.Count, clipIds.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        }
+    }
+
+    [Fact]
+    public void DiskTrailerAssetCatalog_LoadsAllBundledAssets()
+    {
+        var assetsDir = Path.GetFullPath(Path.Combine(ResolveLocalesDir(), "..", "..", "Assets"));
+        var catalog = new DiskTrailerAssetCatalog(assetsDir);
+
+        var clipIds = catalog.GetClipIds();
+        var audioIds = catalog.GetAudioTrackIds();
+
+        Assert.Equal(12, clipIds.Count);
+        Assert.Equal(4, audioIds.Count);
+        foreach (var clipId in clipIds)
+        {
+            Assert.NotNull(catalog.ResolveClipPath(clipId));
+            Assert.NotNull(catalog.ResolveThumbnailPath(clipId));
+        }
+        foreach (var audioId in audioIds)
+        {
+            Assert.NotNull(catalog.ResolveAudioPath(audioId));
+        }
+    }
 }

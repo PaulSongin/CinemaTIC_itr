@@ -1,5 +1,3 @@
-using MovieShowcase.Api.Models;
-
 namespace MovieShowcase.Api.Services.Trailers;
 
 public interface ITrailerAssetCatalog
@@ -7,15 +5,18 @@ public interface ITrailerAssetCatalog
     IReadOnlyList<string> GetClipIds();
     IReadOnlyList<string> GetAudioTrackIds();
     string? ResolveClipPath(string clipId);
+    string? ResolveThumbnailPath(string clipId);
     string? ResolveAudioPath(string audioTrackId);
 }
 
 public sealed class DiskTrailerAssetCatalog : ITrailerAssetCatalog
 {
     private static readonly string[] VideoExtensions = [".mp4", ".webm", ".mov", ".mkv"];
+    private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     private static readonly string[] AudioExtensions = [".mp3", ".wav", ".m4a", ".ogg"];
 
     private readonly Dictionary<string, string> _clips = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _thumbnails = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _audio = new(StringComparer.OrdinalIgnoreCase);
     private readonly IReadOnlyList<string> _clipIds;
     private readonly IReadOnlyList<string> _audioIds;
@@ -28,6 +29,7 @@ public sealed class DiskTrailerAssetCatalog : ITrailerAssetCatalog
     public DiskTrailerAssetCatalog(string assetsRoot)
     {
         LoadFiles(Path.Combine(assetsRoot, "Clips"), VideoExtensions, _clips);
+        LoadFiles(Path.Combine(assetsRoot, "Thumbnails"), ImageExtensions, _thumbnails);
         LoadFiles(Path.Combine(assetsRoot, "Audio"), AudioExtensions, _audio);
 
         _clipIds = _clips.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();
@@ -39,6 +41,9 @@ public sealed class DiskTrailerAssetCatalog : ITrailerAssetCatalog
 
     public string? ResolveClipPath(string clipId) =>
         _clips.TryGetValue(clipId, out var path) ? path : null;
+
+    public string? ResolveThumbnailPath(string clipId) =>
+        _thumbnails.TryGetValue(clipId, out var path) ? path : null;
 
     public string? ResolveAudioPath(string audioTrackId) =>
         _audio.TryGetValue(audioTrackId, out var path) ? path : null;

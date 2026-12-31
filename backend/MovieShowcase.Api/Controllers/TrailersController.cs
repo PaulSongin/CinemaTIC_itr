@@ -67,6 +67,16 @@ public sealed class TrailersController : ControllerBase
             return PhysicalFile(jpgPath, "image/jpeg");
         }
 
+        if (resolved.TrailerManifest.ClipIds.Count > 0)
+        {
+            var thumbPath = _assetCatalog.ResolveThumbnailPath(resolved.TrailerManifest.ClipIds[0]);
+            if (thumbPath is not null && System.IO.File.Exists(thumbPath))
+            {
+                Response.Headers.CacheControl = "public, max-age=86400";
+                return PhysicalFile(thumbPath, "image/jpeg");
+            }
+        }
+
         var svg = _svgPosterGenerator.GenerateSvg(resolved.TrailerManifest, resolved.Genre, resolved.Year);
         return Content(svg, "image/svg+xml; charset=utf-8");
     }
@@ -82,6 +92,32 @@ public sealed class TrailersController : ControllerBase
 
         Response.Headers.CacheControl = "public, max-age=86400";
         return PhysicalFile(path, "video/mp4", enableRangeProcessing: true);
+    }
+
+    [HttpGet("clip-thumb/{clipId}")]
+    public IActionResult GetClipThumbnail(string clipId)
+    {
+        var path = _assetCatalog.ResolveThumbnailPath(clipId);
+        if (path is null || !System.IO.File.Exists(path))
+        {
+            return NotFound(new { error = $"Thumbnail '{clipId}' not found." });
+        }
+
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return PhysicalFile(path, "image/jpeg");
+    }
+
+    [HttpGet("audio/{audioTrackId}")]
+    public IActionResult GetAudio(string audioTrackId)
+    {
+        var path = _assetCatalog.ResolveAudioPath(audioTrackId);
+        if (path is null || !System.IO.File.Exists(path))
+        {
+            return NotFound(new { error = $"Audio track '{audioTrackId}' not found." });
+        }
+
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return PhysicalFile(path, "audio/mpeg", enableRangeProcessing: true);
     }
 
     [HttpGet("video")]

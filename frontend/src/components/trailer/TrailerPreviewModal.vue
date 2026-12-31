@@ -25,7 +25,7 @@ const downloadUrl = computed(() => getTrailerVideoUrl(props.region, props.seed, 
         <div>
           <h3>{{ movie.title }}</h3>
           <span class="modal-sub">
-            {{ videoRenderingReady ? 'Instant Clip Sequence' : 'Interactive Manifest Player' }} ·
+            Multi-Clip Trailer ·
             {{ movie.trailerManifest.durationSeconds }}s ·
             {{ movie.trailerManifest.colorGradePreset }} ·
             {{ movie.trailerManifest.transitionType }}

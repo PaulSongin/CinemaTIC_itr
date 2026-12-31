@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { MovieItem } from '../../types/movie'
-import { getTrailerClipUrl } from '../../api/movieApi'
+import { getTrailerAudioUrl, getTrailerClipUrl } from '../../api/movieApi'
+import { getColorGradeFilter } from '../../utils/colorGrade'
 
 const props = defineProps<{
   movie: MovieItem
@@ -13,12 +14,11 @@ const props = defineProps<{
 const elapsed = ref(0)
 const playing = ref(true)
 const muted = ref(true)
-const videoEl = ref<HTMLVideoElement | null>(null)
+const videoRefs = ref<Array<HTMLVideoElement | null>>([])
+const audioEl = ref<HTMLAudioElement | null>(null)
 
 let rafId: number | null = null
 let lastTimestamp = 0
-let audioCtx: AudioContext | null = null
-let gainNode: GainNode | null = null
 
 const manifest = computed(() => props.movie.trailerManifest)
 const duration = computed(() => manifest.value.durationSeconds)
@@ -29,103 +29,87 @@ const sceneIndex = computed(() => {
   return Math.min(count - 1, Math.floor(progress.value * count))
 })
 
-const activeClipId = computed(() => manifest.value.clipIds[sceneIndex.value] ?? manifest.value.clipIds[0])
-const activeClipUrl = computed(() =>
-  activeClipId.value ? getTrailerClipUrl(activeClipId.value) : null
-)
-
 const currentZoom = computed(() => {
   const start = manifest.value.zoomStart
   const end = manifest.value.zoomEnd
   return start + (end - start) * progress.value
 })
 
-const colorGradeFilter = computed(() => {
-  switch (manifest.value.colorGradePreset) {
-    case 'noir-cyan':
-      return 'contrast(1.16) saturate(0.65) brightness(0.95)'
-    case 'amber-teal':
-      return 'contrast(1.1) saturate(1.16) hue-rotate(-5deg)'
-    case 'crimson-dusk':
-      return 'contrast(1.14) saturate(1.08) sepia(0.14)'
-    case 'emerald-mist':
-      return 'contrast(1.06) saturate(0.9) hue-rotate(10deg)'
-    case 'vintage-kodak':
-      return 'contrast(1.08) sepia(0.22) saturate(0.92)'
+const colorGradeFilter = computed(() => getColorGradeFilter(manifest.value.colorGradePreset))
+
+const audioUrl = computed(() =>
+  manifest.value.audioTrackId ? getTrailerAudioUrl(manifest.value.audioTrackId) : null
+)
+
+const showTitleBadge = computed(() => elapsed.value >= Math.max(0, duration.value - 3))
+
+const transitionClass = computed(() => {
+  switch (manifest.value.transitionType) {
+    case 'dip-to-black':
+      return 'tx-dip'
+    case 'flash-cut':
+      return 'tx-flash'
+    case 'slide-left':
+      return 'tx-slide'
+    case 'zoom-blur':
+      return 'tx-zoom'
     default:
-      return 'contrast(1.08) saturate(0.9)'
+      return 'tx-crossfade'
   }
 })
 
-function startAmbientSound() {
-  if (audioCtx || muted.value) return
-  try {
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    const osc2 = ctx.createOscillator()
-    const gain = ctx.createGain()
-
-    const baseFreq = 65 + (parseInt(manifest.value.seedKey.slice(0, 4), 16) % 45)
-    osc.type = 'sine'
-    osc2.type = 'triangle'
-    osc.frequency.value = baseFreq
-    osc2.frequency.value = baseFreq * 1.5
-    gain.gain.value = 0.035
-
-    osc.connect(gain)
-    osc2.connect(gain)
-    gain.connect(ctx.destination)
-    osc.start()
-    osc2.start()
-
-    audioCtx = ctx
-    gainNode = gain
-  } catch {
-    // ignore Web Audio errors on restricted browsers
-  }
+function setVideoRef(index: number, el: unknown) {
+  videoRefs.value[index] = el instanceof HTMLVideoElement ? el : null
 }
 
-function stopAmbientSound() {
-  if (audioCtx) {
-    void audioCtx.close()
-    audioCtx = null
-    gainNode = null
+function syncPlayback() {
+  const activeIdx = sceneIndex.value
+  videoRefs.value.forEach((vid, idx) => {
+    if (!vid) return
+    if (playing.value && idx === activeIdx) {
+      void vid.play().catch(() => {})
+    } else {
+      vid.pause()
+    }
+  })
+
+  if (audioEl.value) {
+    audioEl.value.muted = muted.value
+    if (playing.value && !muted.value) {
+      void audioEl.value.play().catch(() => {})
+    } else {
+      audioEl.value.pause()
+    }
   }
 }
 
 function toggleMute() {
   muted.value = !muted.value
-  if (muted.value) {
-    stopAmbientSound()
-  } else if (playing.value) {
-    startAmbientSound()
-  }
+  syncPlayback()
 }
 
 function togglePlay() {
   playing.value = !playing.value
-  if (playing.value) {
-    if (elapsed.value >= duration.value) elapsed.value = 0
-    lastTimestamp = performance.now()
-    void videoEl.value?.play()
-    if (!muted.value) startAmbientSound()
-  } else {
-    videoEl.value?.pause()
-    if (gainNode && audioCtx) {
-      gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1)
-    }
+  if (playing.value && elapsed.value >= duration.value) {
+    elapsed.value = 0
+    videoRefs.value.forEach((vid) => {
+      if (vid) vid.currentTime = 0
+    })
+    if (audioEl.value) audioEl.value.currentTime = 0
   }
+  lastTimestamp = performance.now()
+  syncPlayback()
 }
 
 function replay() {
   elapsed.value = 0
   playing.value = true
   lastTimestamp = performance.now()
-  if (videoEl.value) {
-    videoEl.value.currentTime = 0
-    void videoEl.value.play()
-  }
-  if (!muted.value) startAmbientSound()
+  videoRefs.value.forEach((vid) => {
+    if (vid) vid.currentTime = 0
+  })
+  if (audioEl.value) audioEl.value.currentTime = 0
+  syncPlayback()
 }
 
 function tick(now: number) {
@@ -138,42 +122,68 @@ function tick(now: number) {
     if (elapsed.value >= duration.value) {
       elapsed.value = duration.value
       playing.value = false
-      videoEl.value?.pause()
-      stopAmbientSound()
+      syncPlayback()
     }
   }
 
   rafId = requestAnimationFrame(tick)
 }
 
+watch(sceneIndex, (nextIdx) => {
+  const nextVid = videoRefs.value[nextIdx]
+  if (nextVid) {
+    nextVid.currentTime = 0
+  }
+  syncPlayback()
+})
+
 onMounted(() => {
   lastTimestamp = performance.now()
+  syncPlayback()
   rafId = requestAnimationFrame(tick)
 })
 
 onBeforeUnmount(() => {
   if (rafId !== null) cancelAnimationFrame(rafId)
-  stopAmbientSound()
+  videoRefs.value.forEach((vid) => vid?.pause())
+  audioEl.value?.pause()
 })
 </script>
 
 <template>
-  <div class="player-shell">
+  <div class="player-shell" :class="transitionClass">
     <video
-      v-if="videoRenderingReady && activeClipUrl"
-      ref="videoEl"
-      :key="activeClipUrl"
+      v-for="(clipId, idx) in manifest.clipIds"
+      :key="clipId"
+      :ref="(el) => setVideoRef(idx, el)"
       class="clip-video"
-      :src="activeClipUrl"
+      :class="{ active: idx === sceneIndex }"
+      :src="getTrailerClipUrl(clipId)"
       :style="{
         filter: colorGradeFilter,
         transform: `scale(${currentZoom.toFixed(3)})`,
       }"
-      autoplay
+      preload="auto"
+      :autoplay="idx === 0"
       loop
       muted
       playsinline
     />
+
+    <audio
+      v-if="audioUrl"
+      ref="audioEl"
+      :src="audioUrl"
+      loop
+      preload="auto"
+      :muted="muted"
+    />
+
+    <transition name="badge-fade">
+      <div v-if="showTitleBadge" class="title-badge">
+        {{ manifest.title }}
+      </div>
+    </transition>
 
     <div class="controls">
       <button type="button" class="ctrl-btn" @click="togglePlay">
@@ -209,18 +219,71 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  will-change: transform;
+  opacity: 0;
+  will-change: transform, opacity;
   pointer-events: none;
+  z-index: 0;
+}
+
+.clip-video.active {
+  opacity: 1;
+  z-index: 1;
+}
+
+.tx-crossfade .clip-video {
+  transition: opacity 0.45s ease;
+}
+
+.tx-dip .clip-video {
+  transition: opacity 0.65s ease-in-out;
+}
+
+.tx-flash .clip-video {
+  transition: opacity 0.12s linear;
+}
+
+.tx-slide .clip-video {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.tx-zoom .clip-video {
+  transition: opacity 0.4s ease, filter 0.35s ease;
+}
+
+.title-badge {
+  position: absolute;
+  left: 18px;
+  bottom: 60px;
+  z-index: 3;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.badge-fade-enter-active,
+.badge-fade-leave-active {
+  transition: opacity 0.35s ease;
+}
+
+.badge-fade-enter-from,
+.badge-fade-leave-to {
+  opacity: 0;
 }
 
 .controls {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 12px 18px;
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.82));
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85));
 }
 
 .ctrl-btn {
